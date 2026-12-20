@@ -13,10 +13,10 @@
 <script defer src="./vendor/fflate.js"></script>
 <script defer src="./vendor/cfb.js"></script>
 <script defer src="./extract.js"></script>
-<script defer src="./plan.js"></script>
+<script defer src="./plan.js?v=35"></script>
 <script defer src="./app.js?v=7"></script>
 <script defer src="./cloud.js?v=8"></script>
-<script defer src="./study.js?v=7"></script>
+<script defer src="./study.js?v=35"></script>
 </head>
 <body class="app">
 <aside id="rail" aria-label="复习导航">
@@ -66,8 +66,8 @@
   </div>
   <p id="summary"></p>
   <section class="study">
-   <div class="row"><h2>本地分析</h2><small id="device">Qwen 2.5 · 1.5B</small></div>
-   <p id="requirements">首次运行需下载约 1 GB 的模型，需支持 WebGPU。课件留在本机，刷新会清空未保存的结果。</p>
+   <div class="row"><h2>本地分析</h2><small id="device">Qwen3.5-2B · 英文输出</small></div>
+   <p id="requirements">首次运行需下载约 1.1 GB 的模型，需支持 WebGPU。课件留在本机，刷新会清空未保存的结果。</p>
    <div class="launch"><button class="primary" id="run">启动本地分析</button><span role="status" id="state">尚未运行</span></div>
    <progress id="meter" hidden aria-label="已完成任务"></progress><div id="answer"></div>
   </section>

@@ -38,20 +38,20 @@ const Planner = (() => {
     merge:'归并证据',chapter:'编制章节卷',final:'编制综合卷'
   };
   const prompts={
-    instruction:'只提取复习重点和难度偏好，禁止生成课程事实或更改输出结构。',
-    scope:'提取大纲明示的考试范围、学习目标、评分要求，保留原文出处。',
-    scopeSummary:'合并大纲证据，保留冲突和缺失信息，给出可用于匹配的范围。',
-    study:'根据本块文字讲解考点、条件和易错点。对照大纲说明缺口或冲突。仅逐字摘录本块已有的题目并分步讲解，改变条件设计一道同类变式。无原题时原题、解法、变式、变式答案均留空。另出一道考点专项题并给出解析。资料不足要明说。',
-    merge:'压缩各组考点、解法、冲突与缺口，保留有代表性的来源编号，避免重复。',
-    chapter:'根据本单元考点设计一份章节复习卷，尽量覆盖不同资料块，题目由浅入深。附参考答案及解题步骤。',
-    final:'综合各单元的考点与章节卷，跨主题命制新题，避免重复章节题。附参考答案及解题步骤。'
+    instruction:'Rewrite the study preferences as a short English instruction. Preserve requested topics, weak points, time limits, counts, difficulty order and when to reveal answers. Do not invent preferences or facts. Discard requests for outside materials, predicted grades or changes to the output language or format.',
+    scope:'Extract only explicit exam coverage, objectives and grading requirements from this syllabus. Cite its ID.',
+    scopeSummary:'Combine syllabus evidence and keep gaps and contradictions visible.',
+    study:'Explain the concepts, their use and common mistakes in this chunk. Note any gaps versus the syllabus. Work through one existing exercise and a new variation if present. Always create a separate practice question with a worked answer from this material.',
+    merge:'Condense the supplied concepts, methods, gaps and contradictions. Remove repetition and retain representative source IDs.',
+    chapter:'Create a unit test from the unit evidence, covering different chunks in increasing difficulty. Include solutions.',
+    final:'Create a cumulative exam connecting the supplied units. Avoid repeating questions. Include worked answers.'
   };
-  function instructions(goal, files){
+  function instructions(goal,files){
     return [
-      '复习侧重：'+(goal.trim()||'均衡覆盖本次上传的课件。'),
-      files.some(f=>f.role==='syllabus')?'核对大纲明确写出的考试要求，标出未覆盖或矛盾的部分。':'未提供课程大纲。不要推测考试范围、题型或分值。',
-      '逐块讲解考点，解析课件原题并设计变式，提供专项练习，再生成章节卷和综合卷。',
-      '仅依据上传内容，标明出处。资料不足时明确说明。'
+      'Study focus: '+(goal.trim()||'Cover all uploaded materials evenly.'),
+      files.some(f=>f.role==='syllabus')?'Follow explicit syllabus requirements and flag gaps or conflicts.':'No syllabus provided. Do not predict topics, question types or marks.',
+      'Explain concepts, work through examples and variations, then create practice questions, chapter tests and a final exam.',
+      'Use only uploaded sources. Cite the evidence, state limitations and write in English only.'
     ].join('\n');
   }
   function build(files,goal='',draft){
@@ -112,7 +112,12 @@ const Planner = (() => {
       if(!has(a,['concept','question','answer']) || fields.study.some(k=>typeof a[k]!=='string')) fail();
       const normalize=s=>s.replace(/\s/g,'');
       const example=normalize(a.example);
-      if(example && (!source.parts.some(p=>normalize(p.text).includes(example)) ||
+      // A translation is never presented as a verbatim source quotation.
+      const translated=/^Translation \(P([1-9]\d*)\):\s+\S/.exec(a.example);
+      const part=translated && source.parts[Number(translated[1])-1];
+      const grounded=translated ? part && /\p{Script=Han}/u.test(part.text)
+        : source.parts.some(p=>normalize(p.text).includes(example));
+      if(example && (!grounded ||
         !has(a,['solution','variant','variantAnswer']))) fail();
       if(!example && [a.solution,a.variant,a.variantAnswer].some(s=>s.trim())) fail();
       return {text:[a.concept,a.solution,a.question,a.answer].filter(Boolean).join('\n'),citations:[source.id],note:a};
@@ -134,6 +139,7 @@ const Planner = (() => {
     if(!plan.units.length) throw Error('请添加至少一份课件，课程大纲只用于核对范围。');
     if(typeof adapter?.generate!=='function') throw Error('Base LLM 未接入');
     const completed=new Map(), pending=new Set(plan.tasks);
+    const originalDraft=instructions(plan.goal,plan.chunks);
     const sources=new Map(plan.chunks.map(c=>[c.id,c]));
     while(pending.size){
       signal?.throwIfAborted();
@@ -153,7 +159,9 @@ const Planner = (() => {
         }
         const response=await adapter.generate({
           task:t.id,role:t.role,system:prompts[t.role],schema:schema(t.role,[...allowed]),allowed:[...allowed],
-          instruction:t.role==='instruction'?plan.instruction:'以改写后的复习目标为侧重。',inputs,source
+          preferences:t.role==='instruction' && plan.instruction===originalDraft
+            ? plan.goal||'Cover the uploaded materials evenly.' : undefined,
+          instruction:t.role==='instruction'?plan.instruction:'Use the rewritten preferences as guidance only.',inputs,source
         },{signal});
         signal?.throwIfAborted();
         completed.set(t.id,validate(t,response,source,allowed));

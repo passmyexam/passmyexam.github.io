@@ -28,11 +28,12 @@
     run.disabled = true;
   }
   function render(a) {
-    const sections = ['考点讲解','例题与变式','专项练习','章节卷','综合卷'];
+    const sections = ['Concepts','Examples','Practice','Chapter tests','Final exam'];
     const nav = document.createElement('nav');
     nav.setAttribute('aria-label','复习内容');
     const content = document.createElement('div');
     content.className = 'results';
+    content.lang = 'en';
     const footer = document.createElement('div');
     footer.className = 'row resultFooter';
     footer.innerHTML = '<small>点击来源核对原文。模型可能出错。</small><button class="link">下载全部结果</button>';
@@ -50,29 +51,29 @@
       return button('chunk:'+index,id+' · '+esc(c.name)+' · '+span(c),'tag');
     }
     function solution(text) {
-      return '<details><summary>查看答案与解析</summary><p>'+esc(text)+'</p></details>';
+      return '<details><summary>Show answer and explanation</summary><p>'+esc(text)+'</p></details>';
     }
     function card(title,source,html) {
       return '<article><div class="row"><h3>'+esc(title)+'</h3>'+cite(source)+'</div>'+html+'</article>';
     }
     function paper(title,questions) {
       return '<h3 class="paperTitle">'+esc(title)+'</h3>'+questions.map((q,i)=>
-        card('第 '+(i+1)+' 题',q.source,'<p>'+esc(q.question)+'</p>'+solution(q.answer))).join('');
+        card('Question '+(i+1),q.source,'<p>'+esc(q.question)+'</p>'+solution(q.answer))).join('');
     }
     function display(tab) {
       [...nav.children].forEach((b,i)=>b.setAttribute('aria-pressed',i===tab));
       if(tab===4) {
-        content.innerHTML=paper('综合模拟卷',a.final);
+        content.innerHTML=paper('Final exam',a.final);
       } else if(tab===3) {
-        content.innerHTML=a.chapters.map((u,i)=>paper('复习单元 '+(i+1)+' · '+files[u.fileIndex].name+' · '+u.sources[0]+' – '+u.sources.at(-1),u.questions)).join('');
+        content.innerHTML=a.chapters.map((u,i)=>paper('Unit '+(i+1)+' · '+files[u.fileIndex].name+' · '+u.sources[0]+' – '+u.sources.at(-1),u.questions)).join('');
       } else {
-        const scope=tab===0 && a.scope ? '<article><h3>大纲范围</h3><p>'+esc(a.scope.text)+'</p>'+a.scope.citations.map(cite).join(' ')+'</article>':'';
+        const scope=tab===0 && a.scope ? '<article><h3>Syllabus coverage</h3><p>'+esc(a.scope.text)+'</p>'+a.scope.citations.map(cite).join(' ')+'</article>':'';
         content.innerHTML=scope+a.notes.map((n,i)=>{
           let html='<p>'+esc(n.concept)+'</p>';
           if(tab===1) html=n.example.trim()?
-            '<b>课件原题</b><p>'+esc(n.example)+'</p><b>解题过程</b><p>'+esc(n.solution)+'</p>'+
-            '<b>相似题 · 模型生成</b><p>'+esc(n.variant)+'</p>'+solution(n.variantAnswer):
-            '<p>本块未识别到课件原题。可前往专项练习自测。</p>';
+            '<b>'+(n.example.startsWith('Translation (P')?'Translated exercise · check the source':'Source exercise')+'</b><p>'+esc(n.example)+'</p><b>Worked solution</b><p>'+esc(n.solution)+'</p>'+
+            '<b>Generated variation</b><p>'+esc(n.variant)+'</p>'+solution(n.variantAnswer):
+            '<p>No exercise was identified in this section. Try the practice questions.</p>';
           if(tab===2) html='<p>'+esc(n.question)+'</p>'+solution(n.answer);
           return card(sections[tab]+' '+(i+1),n.source,html);
         }).join('');
@@ -140,7 +141,7 @@
         worker.postMessage(r);
       });
     try {
-      worker = new Worker("./inference.mjs", { type: "module" });
+      worker = new Worker("./inference.mjs?v=35", { type: "module" });
       signal.addEventListener("abort", () => worker.terminate(), {
         once: true,
       });
