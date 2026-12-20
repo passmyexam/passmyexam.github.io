@@ -2,6 +2,10 @@
 // remain in the account panel on its separate HTTPS origin.
 const Vault=(()=>{
   const host='https://ai4examination.smart-frost-8889.chatgpt.site';
+  // The account service permits framing only by the original Pages origin.
+  // The mirror opens that trusted site in a separate, user-initiated window.
+  const mirror=location.origin==='https://passmyexam.github.io';
+  const destination=mirror?'https://dearsisi.github.io':host;
   const sources=()=>plan.chunks.map(c=>c.id+' · '+c.name+' · '+span(c));
   const sheet=document.createElement('dialog');
   sheet.id='accountSheet';
@@ -14,18 +18,47 @@ const Vault=(()=>{
   frame.hidden=true;
   sheet.append(frame);
   document.body.append(sheet);
-  let ready=false, pending=null, timer;
-  function post(data){frame.contentWindow.postMessage(data,host);}
+  let ready=false, pending=null, timer, popup=null, monitor;
+  const peer=()=>mirror?popup:frame.contentWindow;
+  function post(data){peer()?.postMessage(data,destination);}
   function send(){
-    if(!sheet.open||!pending||!ready)return;
+    if(!pending||!ready)return;
     clearTimeout(timer);
     wait.hidden=true;
-    frame.hidden=false;
+    if(!mirror)frame.hidden=false;
     const {action,kind,id}=pending;
     post({action,kind,id,light:document.documentElement.classList.contains('light')});
   }
+  function setActive(active){
+    $('#vault span').textContent=active?'我的存档':'登录 / 注册';
+    $('#guestHint').textContent=active?'已登录，保存后可在「我的存档」查看。':'访客刷新后不保留记录，登录后可保存。';
+  }
+  function launch(){
+    if(popup&&!popup.closed){popup.focus();send();return;}
+    ready=false;
+    popup=window.open(destination+'/ExaminationHelper/account.html','_blank','popup,width=510,height=740');
+    if(!popup){promptAccount();return;}
+    clearInterval(monitor);
+    monitor=setInterval(()=>{
+      if(!popup.closed)return;
+      clearInterval(monitor);
+      popup=null;
+      pending=null;
+      ready=false;
+      setActive(false);
+    },800);
+  }
+  function promptAccount(){
+    show('个人账号与存档','<p>登录和存档会在独立窗口中打开。请允许弹出窗口，并在使用期间保持窗口打开。</p><div class="actions"><button class="primary" id="openAccount">打开账号窗口</button></div>');
+    $('#openAccount').onclick=()=>{dialog.close();launch();};
+  }
   function open(action,kind,payload){
     pending={action,kind,payload,id:crypto.randomUUID()};
+    if(mirror){
+      if(navigator.userActivation?.isActive)launch();
+      else promptAccount();
+      return;
+    }
     if(!sheet.open)sheet.showModal();
     if(ready){send();return;}
     wait.hidden=false;
@@ -46,15 +79,14 @@ const Vault=(()=>{
   sheet.addEventListener('cancel',e=>{e.preventDefault();close();});
   wait.lastChild.onclick=close;
   window.addEventListener('message',e=>{
-    if(e.origin!==host||e.source!==frame.contentWindow||!e.data)return;
+    if(e.origin!==destination||!peer()||e.source!==peer()||!e.data)return;
     const {action,id}=e.data;
     if(action==='ready'){ready=true;send();return;}
     if(action==='state'){
-      $('#vault span').textContent=e.data.active?'我的存档':'登录 / 注册';
-      $('#guestHint').textContent=e.data.active?'已登录，保存后可在「我的存档」查看。':'访客刷新后不保留记录，登录后可保存。';
+      setActive(e.data.active);
       return;
     }
-    if(!sheet.open||!pending||id!==pending.id)return;
+    if(!pending||id!==pending.id)return;
     if(action==='close')close();
     if(action==='size'&&Number.isFinite(e.data.height))
       frame.height=String(Math.max(180,Math.min(850,e.data.height+4)));
@@ -63,6 +95,7 @@ const Vault=(()=>{
       pending.payload=null;
     }
   });
+  if(mirror)window.addEventListener('pagehide',()=>{if(popup&&!popup.closed)post({action:'disconnect'});});
   $('#vault').onclick=()=>open('library');
   $('#saveOutline').onclick=()=>open('save','plan',{sources:sources(),tasks:plan.tasks.length,units:plan.units.length});
   if(['#login','#register','#cloud'].includes(location.hash))open(location.hash==='#register'?'register':'library');
