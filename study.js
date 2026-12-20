@@ -84,6 +84,11 @@
       b.onclick=()=>display(i);
       nav.append(b);
     });
+    const archive=document.createElement('button');
+    archive.className='link';
+    archive.textContent='保存复习结果';
+    archive.onclick=()=>Vault.save('review',{...a,sources:Vault.sources()});
+    footer.append(archive);
     output.replaceChildren(nav,content,footer);
     display(0);
   }
