@@ -1,0 +1,5 @@
+*.bin -text -diff -delta
+*.bin.part-* -text -diff -delta
+*.json -text
+*.txt -text
+LICENSE -text
