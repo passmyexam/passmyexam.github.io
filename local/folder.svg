@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 148" fill="none">
+<defs>
+<linearGradient id="a" x1=".15" y1="0" x2=".9" y2="1"><stop stop-color="#9788ff"/><stop offset="1" stop-color="#5041d1"/></linearGradient>
+<linearGradient id="b" x2=".25" y2="1"><stop stop-color="#a497ff"/><stop offset="1" stop-color="#6452e8"/></linearGradient>
+<linearGradient id="c" x2=".4" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#eceaff"/></linearGradient>
+<filter id="s" x="-60%" y="-80%" width="220%" height="300%"><feGaussianBlur stdDeviation="5"/></filter>
+</defs>
+<ellipse cx="128" cy="130" rx="74" ry="7" fill="#ac9bf8" opacity=".37" filter="url(#s)"/>
+<path d="M50 51a8 8 0 0 1 8-9h33l13 13h90q7 0 6 9l-7 59H70q-10 0-11-10z" fill="url(#a)" stroke="#6355d7" stroke-width="1.6"/>
+<g transform="rotate(-13 103 66)"><rect x="72" y="18" width="70" height="89" rx="7" fill="url(#c)" stroke="#b6acf0" stroke-width="1.5"/><rect x="82" y="30" width="27" height="26" rx="5" fill="#ff8868"/><path d="M95 35v9h9a9 9 0 1 1-9-9" fill="white"/><path d="M98 34a8 8 0 0 1 7 7h-7z" fill="#ffdbb9"/><path d="M83 66h45M83 74h34" stroke="#c7c3e7" stroke-width="4" stroke-linecap="round"/></g>
+<g transform="rotate(12 151 62)"><rect x="119" y="13" width="68" height="96" rx="7" fill="url(#c)" stroke="#b6acf0" stroke-width="1.5"/><path d="M132 28h24" stroke="#7766ed" stroke-width="5" stroke-linecap="round"/><path d="M132 41h42M132 50h42M132 59h29" stroke="#c4c0e6" stroke-width="4" stroke-linecap="round"/></g>
+<path d="M60 76a7 7 0 0 1 7-8h128q10 0 8 10l-10 42q-2 8-11 8H73q-9 0-10-9Z" fill="url(#b)" stroke="#6f5be4" stroke-width="1.5"/>
+<path d="M65 70h131" stroke="#c7bfff" stroke-width="2" stroke-linecap="round"/>
+<path d="M132 85v25m-11-14 11-11 11 11" stroke="white" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M37 39q0 10 10 11-10 0-10 11-1-10-11-11 10-1 11-11M216 24q0 15 14 16-14 1-14 16-1-15-15-16 14-1 15-16" fill="#aa96ff"/>
+<circle cx="225" cy="99" r="4" fill="#feaf7b"/><circle cx="54" cy="21" r="3.5" fill="#ffc09f"/>
+</svg>

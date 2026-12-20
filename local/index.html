@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1b1b1b">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com; script-src 'self' 'wasm-unsafe-eval'; frame-src 'none'; worker-src 'self' blob:; img-src 'self' data:; style-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>复习工作台 · 访客版 · AI4Examination</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="./mark.svg">
+<link rel="stylesheet" href="./style.css?v=6">
+<script defer src="./vendor/fflate.js"></script>
+<script defer src="./vendor/cfb.js"></script>
+<script defer src="./extract.js"></script>
+<script defer src="./plan.js"></script>
+<script defer src="./app.js?v=6"></script>
+<script defer src="./cloud.js?v=6"></script>
+<script defer src="./study.js?v=6"></script>
+</head>
+<body class="app">
+<aside id="rail" aria-label="复习导航">
+ <div class="brand"><img src="./mark.svg" width="29" height="29" alt="">AI4Examination<button class="icon" data-act="collapse" aria-label="收起侧栏"><i data-icon="rail"></i></button></div>
+ <nav class="menu">
+  <button data-act="new"><i data-icon="edit"></i>新建复习</button>
+  <button data-act="archives"><i data-icon="history"></i>登录与存档说明</button>
+ </nav>
+ <section id="current" hidden><h2>本次资料</h2><div id="shortcuts"></div></section>
+ <div class="bottom menu">
+  <button data-act="theme"><i data-icon="sun"></i><span>浅色模式</span></button>
+  <button data-act="help"><i data-icon="help"></i>使用说明</button>
+ </div>
+</aside>
+<button id="shade" data-act="collapse" aria-label="关闭导航" tabindex="-1"></button>
+<main>
+ <header class="top">
+  <button class="icon" id="expand" data-act="expand" aria-label="展开侧栏" aria-controls="rail"><i data-icon="rail"></i></button>
+  <strong id="pageName">复习工作台</strong>
+  <button id="vault"><span>访客版</span></button>
+ </header>
+ <section id="workspace" aria-labelledby="title">
+  <div class="workspaceInner">
+   <h1 id="title">今天想复习什么？</h1>
+   <p class="intro">上传课件，自动整理考点、讲解例题并生成模拟卷。</p>
+   <input hidden multiple type="file" id="files" accept=".ppt,.pptx,.docx,.pdf,.txt,.md">
+   <div class="composer">
+    <div id="fileList"></div>
+    <textarea id="goal" aria-label="复习侧重（选填）" maxlength="800" rows="2" placeholder="想重点复习哪些内容？（选填）"></textarea>
+    <div class="tools">
+     <button id="drop" data-act="browse"><i data-icon="plus"></i>添加课件</button>
+     <small id="count" role="status"></small>
+     <small id="length" hidden></small>
+     <button data-act="reset" hidden class="icon" aria-label="清空工作区" title="清空工作区"><i data-icon="trash"></i></button>
+     <button disabled data-act="plan" aria-label="查看复习计划" title="请先添加课件">查看计划</button>
+    </div>
+   </div>
+   <div id="alerts" role="alert"></div>
+   <p id="hint"></p>
+  </div>
+  <small id="guestHint">当前为访客版，刷新前请下载需要的结果。</small>
+ </section>
+ <section id="review" hidden>
+  <button class="link back" data-act="back">返回修改</button>
+  <div class="heading"><h1 tabindex="-1" id="planTitle">复习计划</h1>
+   <div class="cloudActions"><button class="secondary" data-act="export"><i data-icon="download"></i>导出任务包</button></div>
+  </div>
+  <p id="summary"></p>
+  <section class="study">
+   <div class="row"><h2>本地分析</h2><small id="device">Qwen 2.5 · 1.5B</small></div>
+   <p id="requirements">首次运行需下载约 1 GB 的模型，需支持 WebGPU。课件留在本机，刷新会清空未保存的结果。</p>
+   <div class="launch"><button class="primary" id="run">启动本地分析</button><span role="status" id="state">尚未运行</span></div>
+   <progress id="meter" hidden aria-label="已完成任务"></progress><div id="answer"></div>
+  </section>
+  <details><summary>资料索引</summary><div id="index"></div></details>
+  <details><summary>编辑分析指令</summary>
+   <textarea aria-label="指令草稿" id="instruction" rows="6" maxlength="3200"></textarea>
+   <div class="row"><small>导出的任务包包含原文和指令。</small><button class="link" data-act="restore">恢复草稿</button></div>
+  </details>
+  <details><summary>查看任务分配</summary><div id="jobs"></div></details>
+ </section>
+ <noscript>请启用 JavaScript 在本地解析文件。</noscript>
+</main>
+<dialog aria-labelledby="dialogTitle"><div class="row"><h2 id="dialogTitle"></h2><button data-act="close" aria-label="关闭"><i data-icon="close"></i></button></div><div id="body"></div></dialog>
+<div id="live" role="status" aria-live="polite"></div>
+</body></html>
