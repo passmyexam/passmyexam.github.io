@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#1b1b1b">
 <meta name="description" content="上传课件，整理复习计划、讲解例题并生成模拟卷。">
 <link rel="canonical" href="https://passmyexam.github.io/">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com; script-src 'self' 'wasm-unsafe-eval'; frame-src https://ai4examination.smart-frost-8889.chatgpt.site; worker-src 'self' blob:; img-src 'self' data:; style-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com; script-src 'self' 'wasm-unsafe-eval'; frame-src 'none'; worker-src 'self' blob:; img-src 'self' data:; style-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
 <title>复习工作台 · AI4Examination</title>
 <link rel="icon" href="./mark.svg">
 <link rel="stylesheet" href="./style.css?v=6">
@@ -14,9 +14,9 @@
 <script defer src="./vendor/cfb.js"></script>
 <script defer src="./extract.js"></script>
 <script defer src="./plan.js"></script>
-<script defer src="./app.js?v=6"></script>
-<script defer src="./cloud.js?v=7"></script>
-<script defer src="./study.js?v=6"></script>
+<script defer src="./app.js?v=7"></script>
+<script defer src="./cloud.js?v=8"></script>
+<script defer src="./study.js?v=7"></script>
 </head>
 <body class="app">
 <aside id="rail" aria-label="复习导航">
@@ -57,12 +57,12 @@
    <div id="alerts" role="alert"></div>
    <p id="hint"></p>
   </div>
-  <small id="guestHint">访客刷新后不保留记录，登录后可保存。</small>
+  <small id="guestHint">访客刷新后不保留记录。如需云端存档，请先登录再添加课件。</small>
  </section>
  <section id="review" hidden>
   <button class="link back" data-act="back">返回修改</button>
   <div class="heading"><h1 tabindex="-1" id="planTitle">复习计划</h1>
-   <div class="cloudActions"><button class="link" id="saveOutline">保存计划摘要</button><button class="secondary" data-act="export"><i data-icon="download"></i>导出任务包</button></div>
+   <div class="cloudActions"><button class="link" id="saveOutline">云端存档</button><button class="secondary" data-act="export"><i data-icon="download"></i>导出任务包</button></div>
   </div>
   <p id="summary"></p>
   <section class="study">

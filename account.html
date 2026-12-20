@@ -3,19 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#1b1b1b">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src https://ai4examination.smart-frost-8889.chatgpt.site; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
-  <title>个人账号与存档 · AI4Examination</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src https://ai4examination.smart-frost-8889.chatgpt.site; script-src 'self'; style-src 'self'; img-src 'self' https://ai4examination.smart-frost-8889.chatgpt.site; base-uri 'none'; form-action 'none'">
+  <title>账号与存档 · AI4Examination</title>
   <link rel="icon" href="./mark.svg">
-  <link rel="stylesheet" href="./style.css">
-  <script defer src="./account.js"></script>
+  <link rel="stylesheet" href="./account.css">
+  <script defer src="./account.js?v=2"></script>
 </head>
 <body>
-  <div class="panelWait">
-    <small id="status" role="status">正在连接个人存档…</small>
-    <button id="back" class="link">返回复习</button>
-  </div>
-  <iframe width="100%" height="580" frameborder="0" referrerpolicy="no-referrer" title="登录、注册与个人存档" hidden></iframe>
+  <main>
+    <p id="status" role="status">正在打开账号工作台…</p>
+    <nav>
+      <a href="" id="retry" hidden>重新连接</a>
+      <a href="./">返回访客工作台</a>
+    </nav>
+  </main>
+  <iframe referrerpolicy="no-referrer" title="AI4Examination 账号工作台" hidden></iframe>
 </body>
 </html>

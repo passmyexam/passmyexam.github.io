@@ -86,8 +86,8 @@
     });
     const archive=document.createElement('button');
     archive.className='link';
-    archive.textContent='保存复习结果';
-    archive.onclick=()=>Vault.save('review',{...a,sources:Vault.sources()});
+    archive.textContent='云端存档';
+    archive.onclick=()=>Vault.save();
     footer.append(archive);
     output.replaceChildren(nav,content,footer);
     display(0);
