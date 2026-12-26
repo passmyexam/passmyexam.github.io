@@ -150,7 +150,7 @@
         worker.postMessage(r);
       });
     try {
-      worker = new Worker("./inference.mjs?v=36", { type: "module" });
+      worker = new Worker("./inference.mjs?v=37", { type: "module" });
       signal.addEventListener("abort", () => worker.terminate(), {
         once: true,
       });
