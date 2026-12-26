@@ -13,7 +13,7 @@ export function modelConfig(config) {
 const angles = [
   "Start the question with 'Define'. Ask for a definition in words, without a calculation.",
   "Start the question with 'Calculate' or 'Apply'. Use different values or a new case. Do not copy an example.",
-  "Start the question with 'A student claims'. Describe a wrong method and ask for its correction.",
+  "Start the question with 'What error'. Ask about a common mistake. Use a single sentence.",
   "Start the question with 'Why'. Ask why a particular step is necessary.",
   "Start the question with 'How would'. Ask how a change in one condition affects the result."
 ];
@@ -71,6 +71,7 @@ export function buildRequest(job, angle) {
   return {
     messages: [{role:"system",content:system},{role:"user",content}],
     temperature: 0,
+    repetition_penalty: angle ? 1.1 : 1.05,
     extra_body: {enable_thinking:false},
     max_tokens: !angle && ["study","chapter","final"].includes(role) ? 1600 : 600,
     response_format: {type:"json_object", schema: JSON.stringify(schema)}
@@ -150,16 +151,21 @@ async function recover(engine, request, onRetry, job) {
         const allowed = job.allowed.filter(id=>inputs.some(input=>input.citations.includes(id)));
         const schema = {...item, properties:{...item.properties, source:{type:"string",enum:allowed}}};
         const part = buildRequest({...job, inputs, allowed, schema}, angles[i]);
-        questions.push(await complete(engine, part));
+        // No paper job here: an individual question can only retry once.
+        questions.push(await recover(engine, part, onRetry));
       }
       return {questions};
     }
-    onRetry("正在精简输出并重试");
-    const [system,user] = request.messages;
-    return complete(engine, {...request, messages:[
-      {...system, content:system.content + " Use concise English. Keep each generated explanation or answer to one short sentence. No repetition. Return a complete JSON object."},user
-    ], repetition_penalty:1.05});
+    return concise(engine, request, onRetry);
   }
+}
+
+function concise(engine, request, onRetry) {
+  onRetry("正在精简输出并重试");
+  const [system,user] = request.messages;
+  return complete(engine, {...request, messages:[
+    {...system, content:system.content + " Use concise English. Keep each generated explanation or answer to one short sentence. No repetition. Return a complete JSON object."},user
+  ], repetition_penalty:1.15});
 }
 
 export async function generate(engine, job, onRetry = () => {}) {
