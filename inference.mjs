@@ -1,6 +1,6 @@
 // One in-browser model shared by all review agents. No remote inference.
 import { CreateMLCEngine, prebuiltAppConfig } from "./llm.mjs";
-import { generate, modelConfig, modelId, failureMessage, contextSize } from "./generation.mjs?v=39";
+import { generate, modelConfig, modelId, failureMessage, contextSize } from "./generation.mjs?v=40";
 
 let engine;
 self.onmessage = async ({ data: job }) => {

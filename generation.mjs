@@ -127,11 +127,13 @@ export function failureMessage(error, loaded) {
   if (error instanceof OutputError) return {
     limit:"[LIMIT] 输出达到长度上限，自动重试后仍未完成。",
     empty:"[EMPTY] 模型未返回内容。",
-    json:"[JSON] 模型返回的格式不完整。"
+    json:"[JSON] 模型返回的格式不完整。",
+    evidence:"[EVIDENCE] 汇总输入缺少有效内容或已核对的来源。",
+    paper:"[PAPER] 题目或答案缺失、过长，或引用了范围外的资料。"
   }[message];
   if (/context window|context_window|prompt tokens/i.test(message))
     return "[CONTEXT] 输入超出模型上下文，请精简指令或分批上传。";
-  if (/grammar|bitmask/i.test(message)) return "[GRAMMAR] 结构化输出失败，请重试。";
+  if (grammarError(error)) return "[GRAMMAR] 结构化输出失败，请重试。";
   if (/webgpu|gpu device|device lost|out of memory|allocation failed/i.test(message))
     return "[GPU] 显卡运行中断，请关闭占用显存的程序后重试。";
   if (message === "non-English model output") return "[LANG] 翻译后仍有非英文内容，请简化复习要求。";
@@ -139,27 +141,125 @@ export function failureMessage(error, loaded) {
   return "[ENGINE] 本地推理失败，请重试。";
 }
 
+// Chapter results already have validated source IDs. Carry a bounded excerpt
+// from each input through the exam tree without asking a model to rewrite IDs.
+// Older checkpoints can contain free-form summaries instead of chapter rows.
+function mergeEvidence({inputs,allowed}) {
+  const valid = new Set(allowed);
+  const citations = new Set();
+  const lines = [];
+  if (!inputs?.length || inputs.length > 4) throw new OutputError("evidence");
+  for (const input of inputs) {
+    const ids = input.citations;
+    if (!filled(input.text) || !Array.isArray(ids) || !ids.length ||
+        !ids.every(id=>valid.has(id) && /^C[1-9]\d*$/.test(id))) throw new OutputError("evidence");
+    if (hasForeignScript(input.text)) throw new OutputError("evidence");
+    // Budget per input and per row so each chapter contributes, even when
+    // the first question is very long. Only metadata can authorize IDs.
+    const label = "[" + ids.join(",") + "] ";
+    const rows = input.text.trim().split(/\n(?=\[C\d+[,\]])/);
+    const budget = Math.floor((2000 / inputs.length - label.length) / rows.length) - 1;
+    if (budget < 2) throw new OutputError("evidence");
+    const excerpts = rows.map(row=>{
+      const text = row.replace(/\s+/g," ").trim();
+      if (text.length <= budget) return text;
+      const head = text.slice(0,budget-1).replace(/[\uD800-\uDBFF]$/,"");
+      const boundary = head.lastIndexOf(" ");
+      return (boundary > budget * 0.65 ? head.slice(0,boundary) : head) + "…";
+    });
+    const tagged = excerpts.every(row=>{
+      const tags = /^\[(C\d+(?:,C\d+)*)\] /.exec(row);
+      return tags && tags[1].split(",").every(id=>ids.includes(id));
+    });
+    if (tagged) lines.push(...excerpts);
+    else lines.push(label + excerpts.join(" "));
+    for (const id of ids) citations.add(id);
+  }
+  const result = {text:lines.join("\n"),citations:[...citations]};
+  if (oversized(result)) throw new OutputError("evidence");
+  return result;
+}
+
+function grammarError(error) {
+  return /grammar|bitmask/i.test(error?.message ?? "") || error?.name === "GrammarMatcherInitError";
+}
+
+function checkedQuestion(value, allowed) {
+  if (!filled(value?.question) || !filled(value.answer) || !filled(value.source))
+    throw new OutputError("paper");
+  const source = value.source.trim().replace(/^\[(C\d+)\]$/,"$1");
+  if (!allowed.includes(source)) throw new OutputError("paper");
+  return {question:value.question.trim(),answer:value.answer.trim(),source};
+}
+
+// Narrow a split question to rows whose planner tags include the chosen ID.
+// A legacy free-form summary retains all its IDs as possible evidence.
+function evidenceFor(input,source) {
+  const rows = input.text.split("\n");
+  const selected = [], ids = new Set();
+  for (const row of rows) {
+    const tags = /^\[(C\d+(?:,C\d+)*)\] /.exec(row)?.[1].split(",");
+    if (!tags || !tags.every(id=>input.citations.includes(id))) return input;
+    if (!tags.includes(source)) continue;
+    for (const id of tags) ids.add(id);
+    selected.push(row);
+  }
+  return selected.length ? {text:selected.join("\n"),citations:[...ids]} : input;
+}
+
+async function singleQuestion(engine, request, allowed, onRetry, maxSize) {
+  const check = value => {
+    const question = checkedQuestion(value,allowed);
+    if (JSON.stringify(question).length > maxSize) throw new OutputError("paper");
+    return question;
+  };
+  try {
+    return check(await complete(engine,request));
+  } catch (error) {
+    if (grammarError(error)) {
+      // Bypass only the failing WebLLM sampler. Still parse JSON and enforce
+      // the same source allowlist and output limits before accepting the item.
+      onRetry("单题结构化输出失败，改用普通生成并核对来源");
+      const {response_format, ...plain} = request;
+      const [system,user] = plain.messages;
+      plain.messages = [{...system, content:system.content +
+        ' Return only JSON with exactly three string fields "question", "answer", "source". Use a bare ID from allowed.'},user];
+      return check(await complete(engine,plain));
+    }
+    if (!(error instanceof OutputError)) throw error;
+    return check(await concise(engine,request,onRetry));
+  }
+}
+
 // Retry a failed response once, keeping the original evidence and source constraints.
 async function recover(engine, request, onRetry, job) {
+  const paper = job?.schema?.properties?.questions;
+  const isPaper = paper?.items && paper.maxItems && ["chapter","final"].includes(job.role);
   try {
-    return await complete(engine, request);
+    const answer = await complete(engine, request);
+    if (!isPaper) return answer;
+    if (!Array.isArray(answer.questions) || answer.questions.length !== paper.maxItems)
+      throw new OutputError("paper");
+    const result = {questions:answer.questions.map(q=>checkedQuestion(q,job.allowed))};
+    if (oversized(result)) throw new OutputError("paper");
+    return result;
   } catch (error) {
-    if (!(error instanceof OutputError)) throw error;
-    const paper = job?.schema?.properties?.questions;
-    if (paper?.items && paper.maxItems && ["chapter","final"].includes(job.role)) {
+    if (!(error instanceof OutputError) && !(isPaper && grammarError(error))) throw error;
+    if (isPaper) {
       const {items:item, maxItems:count} = paper;
       const questions = [];
       for (let i = 0; i < count; i++) {
         onRetry("改为逐题生成 · " + (i + 1) + " / " + count);
-        const source = job.allowed[i % job.allowed.length];
+        const index = job.allowed.length > count
+          ? Math.round(i * (job.allowed.length - 1) / (count - 1)) : i % job.allowed.length;
+        const source = job.allowed[index];
         const inputs = job.inputs.filter(input=>!input.citations.some(id=>job.allowed.includes(id)) ||
-          input.citations.includes(source));
+          input.citations.includes(source)).map(input=>evidenceFor(input,source));
         // A merged summary may cite multiple chunks. Do not force a false attribution.
         const allowed = job.allowed.filter(id=>inputs.some(input=>input.citations.includes(id)));
         const schema = {...item, properties:{...item.properties, source:{type:"string",enum:allowed}}};
         const part = buildRequest({...job, inputs, allowed, schema}, angles[i]);
-        // No paper job here: an individual question can only retry once.
-        questions.push(await recover(engine, part, onRetry));
+        questions.push(await singleQuestion(engine,part,allowed,onRetry,Math.floor(4700/count)));
       }
       return {questions};
     }
@@ -250,8 +350,24 @@ async function study(engine,job,onRetry) {
 
 export async function generate(engine, job, onRetry = () => {}) {
   if (job.role === "study") return study(engine,job,onRetry);
-  const answer = await recover(engine, buildRequest(job), onRetry, job);
-  return englishOnly(engine,job,answer,onRetry);
+  if (job.role === "merge" && job.task?.startsWith("exam-")) {
+    onRetry("正在按章节汇总已核对的来源");
+    return mergeEvidence(job);
+  }
+  try {
+    const answer = await recover(engine, buildRequest(job), onRetry, job);
+    const result = await englishOnly(engine,job,answer,onRetry);
+    if (job.role === "merge" && (!filled(result.text) || result.text.length > 2400 || oversized(result) ||
+        !Array.isArray(result.citations) || !result.citations.length ||
+        result.citations.some(id=>!job.allowed.includes(id)))) throw new OutputError("evidence");
+    if (result.questions && oversized(result)) throw new OutputError("paper");
+    return result;
+  } catch (error) {
+    if (job.role !== "merge" || !(error instanceof OutputError || grammarError(error) ||
+        error.message === "invalid source" || error.message === "non-English model output")) throw error;
+    onRetry("改用已核对的原文摘录");
+    return mergeEvidence(job);
+  }
 }
 
 async function englishOnly(engine,job,answer,onRetry) {
