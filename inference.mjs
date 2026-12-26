@@ -1,6 +1,6 @@
 // One in-browser model shared by all review agents. No remote inference.
 import { CreateMLCEngine, prebuiltAppConfig } from "./llm.mjs";
-import { generate, modelConfig, modelId, failureMessage, contextSize } from "./generation.mjs?v=38";
+import { generate, modelConfig, modelId, failureMessage, contextSize } from "./generation.mjs?v=39";
 
 let engine;
 self.onmessage = async ({ data: job }) => {
@@ -12,6 +12,9 @@ self.onmessage = async ({ data: job }) => {
       }, {context_window_size:contextSize});
     postMessage({answer:await generate(engine,job,retry => postMessage({retry}))});
   } catch (e) {
-    postMessage({error:failureMessage(e, Boolean(engine))});
+    const parts = job.source?.parts;
+    const location = parts?.length ? " · " + job.source.name + " · " +
+      [...new Set([parts[0].label,parts.at(-1).label])].join(" 至 ") : "";
+    postMessage({error:failureMessage(e, Boolean(engine)) + location});
   }
 };

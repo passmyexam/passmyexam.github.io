@@ -74,6 +74,7 @@
           if(tab===1) html=n.example.trim()?
             '<b>'+(n.example.startsWith('Translation (P')?'Translated exercise · check the source':'Source exercise')+'</b><p>'+esc(n.example)+'</p><b>Worked solution</b><p>'+esc(n.solution)+'</p>'+
             '<b>Generated variation</b><p>'+esc(n.variant)+'</p>'+solution(n.variantAnswer):
+            n.exerciseOmitted ? '<p>The exercise or solution could not be verified. Open the source to review this section.</p>' :
             '<p>No exercise was identified in this section. Try the practice questions.</p>';
           if(tab===2) html='<p>'+esc(n.question)+'</p>'+solution(n.answer);
           return card(sections[tab]+' '+(i+1),n.source,html);
@@ -150,7 +151,7 @@
         worker.postMessage(r);
       });
     try {
-      worker = new Worker("./inference.mjs?v=38", { type: "module" });
+      worker = new Worker("./inference.mjs?v=39", { type: "module" });
       signal.addEventListener("abort", () => worker.terminate(), {
         once: true,
       });
