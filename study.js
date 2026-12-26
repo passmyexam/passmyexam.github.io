@@ -3,10 +3,11 @@
     state = $("#state"),
     output = $("#answer"),
     meter = $("#meter");
-  let active = null;
+  let active = null, checkpoint = null;
   const names = Planner.names;
   function clear() {
     active?.abort();
+    checkpoint = null;
     output.replaceChildren();
     meter.hidden = true;
     state.textContent = "尚未运行";
@@ -104,7 +105,11 @@
       $("#instruction").focus();
       return;
     }
+    // Only validated tasks from this exact plan can be reused, in this tab.
+    const completed = checkpoint?.plan === plan && checkpoint.instruction === plan.instruction
+      ? checkpoint.completed : new Map();
     clear();
+    checkpoint = {plan, instruction:plan.instruction, completed};
     const controller = (active = new AbortController()),
       { signal } = controller;
     run.textContent = "停止分析";
@@ -113,7 +118,7 @@
     const p = plan;
     meter.hidden = false;
     meter.max = p.tasks.length;
-    meter.value = 0;
+    meter.value = completed.size;
     let worker,
       queue = Promise.resolve();
     const request = (r) =>
@@ -122,11 +127,15 @@
         const cancel = () => reject(signal.reason);
         signal.addEventListener("abort", cancel, { once: true });
         const label =
-          names[r.role] + " · " + (meter.value + 1) + " / " + meter.max;
+          names[r.role] + " " + r.task + " · " + (meter.value + 1) + " / " + meter.max;
         state.textContent = label;
         worker.onerror = () =>
           reject(Error("模型组件启动失败，请检查网络和浏览器支持。"));
         worker.onmessage = ({ data }) => {
+          if (data.retry) {
+            state.textContent = label + " · " + data.retry;
+            return;
+          }
           if ("progress" in data) {
             state.textContent =
               data.progress >= 100
@@ -135,13 +144,13 @@
             return;
           }
           signal.removeEventListener("abort", cancel);
-          if (data.error) return reject(Error(data.error));
+          if (data.error) return reject(Error(label + " · " + data.error));
           resolve(data.answer);
         };
         worker.postMessage(r);
       });
     try {
-      worker = new Worker("./inference.mjs?v=35", { type: "module" });
+      worker = new Worker("./inference.mjs?v=36", { type: "module" });
       signal.addEventListener("abort", () => worker.terminate(), {
         once: true,
       });
@@ -149,17 +158,21 @@
       const answer = await Planner.run(
         p,
         { generate: (r) => (queue = queue.then(() => request(r))) },
-        { signal, onProgress: () => meter.value++ },
+        { signal, completed, onProgress: () => meter.value = completed.size },
       );
       signal.throwIfAborted();
       render(answer);
+      checkpoint = null;
       state.textContent = "已完成 · " + meter.max + " 个任务";
       run.textContent = "重新分析";
     } catch (e) {
       if (signal.aborted) {
         if (!$("#review").hidden) state.textContent = "已停止";
       } else state.textContent = e.message;
-      run.textContent = "重新分析";
+      if (checkpoint && completed.size && completed.size < p.tasks.length) {
+        state.textContent += " 本页保留了 " + completed.size + " 个已完成任务，请勿刷新。";
+        run.textContent = "继续分析";
+      } else run.textContent = "重新分析";
     } finally {
       worker?.terminate();
       active = null;

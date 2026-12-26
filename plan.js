@@ -100,7 +100,8 @@ const Planner = (() => {
     if(role==='chapter'||role==='final'){
       const item=record(fields.paper);
       item.properties.source.enum=allowed;
-      return {type:'object',properties:{questions:{type:'array',items:item}},required:['questions']};
+      const count=role==='chapter'?3:5;
+      return {type:'object',properties:{questions:{type:'array',items:item,minItems:count,maxItems:count}},required:['questions']};
     }
     return {type:'object',properties:{text:{type:'string'},citations:{type:'array',items:{type:'string'}}},required:['text','citations']};
   }
@@ -134,11 +135,11 @@ const Planner = (() => {
     return {text:a.text,citations:[...new Set(a.citations)]};
   }
 
-  async function run(plan,adapter,{signal,onProgress=()=>{}}={}){
+  async function run(plan,adapter,{signal,onProgress=()=>{},completed=new Map()}={}){
     signal?.throwIfAborted();
     if(!plan.units.length) throw Error('请添加至少一份课件，课程大纲只用于核对范围。');
     if(typeof adapter?.generate!=='function') throw Error('Base LLM 未接入');
-    const completed=new Map(), pending=new Set(plan.tasks);
+    const pending=new Set(plan.tasks.filter(t=>!completed.has(t.id)));
     const originalDraft=instructions(plan.goal,plan.chunks);
     const sources=new Map(plan.chunks.map(c=>[c.id,c]));
     while(pending.size){
